@@ -1,0 +1,9 @@
+.git
+.env
+.env.local
+**/target
+.idea
+.vscode
+*.log
+.DS_Store
+load-tests/results

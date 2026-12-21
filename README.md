@@ -86,6 +86,30 @@ See [`.env.example`](file:///Users/aadidev/blinkut-flash-sale/.env.example) for 
 | `POST /api/payments/webhook` | `checkout-service` (`8083`) | `X-Signature` HMAC | — | — |
 | `POST /api/eval/setup` | `inventory-service` (`8082`) | Flag-gated (`EVAL_SETUP_ENABLED`) | — | — |
 
+## Full Stack Deployment (Docker Compose)
+
+`infra/docker-compose.yml` builds and runs all 6 Spring Boot services alongside PostgreSQL, Redis, Redpanda, Redpanda Console, Prometheus, Loki, Grafana Alloy, and Grafana. Only `api-gateway` (`:8080`) is publicly exposed.
+
+```bash
+# Build all service images and start the complete stack
+docker compose -f infra/docker-compose.yml up -d --build
+
+# Start with evaluator setup enabled (local/eval only; false by default)
+EVAL_SETUP_ENABLED=true docker compose -f infra/docker-compose.yml up -d
+
+# Run live end-to-end verification
+./scripts/e2e-test.sh
+
+# Run k6 load tests (requires k6 installed)
+k6 run -e SCENARIO=contended -e STOCK=100 -e USERS=50 -e VUS=30 load-tests/flash-sale.js
+k6 run -e SCENARIO=mixed -e STOCK=200 -e USERS=100 -e VUS=25 -e DURATION=15s load-tests/flash-sale.js
+```
+
 ## Documentation
 
 - [ARCHITECTURE.md](file:///Users/aadidev/blinkut-flash-sale/ARCHITECTURE.md) — Service boundaries, consistency model, event ordering, and tradeoffs.
+- [docs/API.md](file:///Users/aadidev/blinkut-flash-sale/docs/API.md) — Public & internal HTTP contracts and OpenAPI links.
+- [docs/EVENTS.md](file:///Users/aadidev/blinkut-flash-sale/docs/EVENTS.md) — Versioned event envelope and topic schemas.
+- [docs/CONSISTENCY.md](file:///Users/aadidev/blinkut-flash-sale/docs/CONSISTENCY.md) — Zero-oversell SQL invariants, saga, and outbox guarantees.
+- [docs/FAILURE_SCENARIOS.md](file:///Users/aadidev/blinkut-flash-sale/docs/FAILURE_SCENARIOS.md) — Failure matrix and recovery behavior.
+- [docs/LOAD_TEST_RESULTS.md](file:///Users/aadidev/blinkut-flash-sale/docs/LOAD_TEST_RESULTS.md) — Reproducible k6 measurements and hardware configuration.

@@ -202,3 +202,162 @@ services:
       retries: 10
       start_period: 15s
     mem_limit: 384m
+
+  inventory-service:
+    build:
+      context: ..
+      dockerfile: inventory-service/Dockerfile
+    container_name: blinkut-inventory-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/blinkut?currentSchema=inventory
+      INVENTORY_DB_USER: ${INVENTORY_DB_USER:-blinkut_inventory}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-blinkut_inventory_dev}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-signing-secret-change-in-prod-min-32-chars}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      SERVICE_AUTH_TOKEN: ${SERVICE_AUTH_TOKEN:-dev-only-internal-service-token}
+      EVAL_SETUP_ENABLED: ${EVAL_SETUP_ENABLED:-false}
+      RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-300}
+    networks:
+      - blinkut-net
+    mem_limit: 512m
+    cpus: 1.0
+
+  checkout-service:
+    build:
+      context: ..
+      dockerfile: checkout-service/Dockerfile
+    container_name: blinkut-checkout-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/blinkut?currentSchema=checkout
+      CHECKOUT_DB_USER: ${CHECKOUT_DB_USER:-blinkut_checkout}
+      CHECKOUT_DB_PASSWORD: ${CHECKOUT_DB_PASSWORD:-blinkut_checkout_dev}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      SERVICE_AUTH_TOKEN: ${SERVICE_AUTH_TOKEN:-dev-only-internal-service-token}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-dev-only-webhook-secret}
+      PAYMENT_WEBHOOK_TOLERANCE_SECONDS: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:-300}
+    networks:
+      - blinkut-net
+    mem_limit: 512m
+    cpus: 1.0
+
+  catalog-service:
+    build:
+      context: ..
+      dockerfile: catalog-service/Dockerfile
+    container_name: blinkut-catalog-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/blinkut?currentSchema=catalog
+      CATALOG_DB_USER: ${CATALOG_DB_USER:-blinkut_catalog}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-blinkut_catalog_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-blinkut_redis_dev}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      SERVICE_AUTH_TOKEN: ${SERVICE_AUTH_TOKEN:-dev-only-internal-service-token}
+      CATALOG_CACHE_TTL_SECONDS: ${CATALOG_CACHE_TTL_SECONDS:-30}
+    networks:
+      - blinkut-net
+    mem_limit: 512m
+    cpus: 1.0
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: notification-service/Dockerfile
+    container_name: blinkut-notification-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/blinkut?currentSchema=notification
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-blinkut_notification}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-blinkut_notification_dev}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    networks:
+      - blinkut-net
+    mem_limit: 384m
+    cpus: 0.75
+
+  ops-service:
+    build:
+      context: ..
+      dockerfile: ops-service/Dockerfile
+    container_name: blinkut-ops-service
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      SERVICE_AUTH_TOKEN: ${SERVICE_AUTH_TOKEN:-dev-only-internal-service-token}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    networks:
+      - blinkut-net
+    mem_limit: 384m
+    cpus: 0.75
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: api-gateway/Dockerfile
+    container_name: blinkut-api-gateway
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      checkout-service:
+        condition: service_healthy
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-blinkut_redis_dev}
+      CATALOG_SERVICE_URL: http://catalog-service:8081
+      INVENTORY_SERVICE_URL: http://inventory-service:8082
+      CHECKOUT_SERVICE_URL: http://checkout-service:8083
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-signing-secret-change-in-prod-min-32-chars}
+      RL_CATALOG_LIMIT: ${RL_CATALOG_LIMIT:-1000}
+      RL_CATALOG_WINDOW_SECONDS: ${RL_CATALOG_WINDOW_SECONDS:-10}
+      RL_RESERVE_LIMIT: ${RL_RESERVE_LIMIT:-200}
+      RL_RESERVE_WINDOW_SECONDS: ${RL_RESERVE_WINDOW_SECONDS:-10}
+      RL_CHECKOUT_LIMIT: ${RL_CHECKOUT_LIMIT:-200}
+      RL_CHECKOUT_WINDOW_SECONDS: ${RL_CHECKOUT_WINDOW_SECONDS:-10}
+    ports:
+      - "8080:8080"
+    networks:
+      - blinkut-net
+    mem_limit: 512m
+    cpus: 1.0
