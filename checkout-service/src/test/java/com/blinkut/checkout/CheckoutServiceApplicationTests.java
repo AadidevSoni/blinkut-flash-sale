@@ -10,9 +10,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "blinkut.checkout.outbox-poll-ms=600000",
+        "blinkut.checkout.recovery-poll-ms=600000"
+})
 @AutoConfigureMockMvc
-class CheckoutServiceApplicationTests {
+class CheckoutServiceApplicationTests extends AbstractCheckoutPostgresTest {
 
     @Autowired
     private MockMvc mockMvc;
