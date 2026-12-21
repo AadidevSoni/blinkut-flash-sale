@@ -75,6 +75,17 @@ docker compose -f infra/docker-compose.yml down
 
 See [`.env.example`](file:///Users/aadidev/blinkut-flash-sale/.env.example) for all configuration variables. Never commit `.env` or real secrets.
 
+## Public API Gateway Routes (`:8080`)
+
+| Method & Path | Downstream Target | Auth | Rate-Limit Policy (Default) | Redis Outage Policy |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET /api/stores/{storeId}/products` | `catalog-service` (`8081`) | Public | `100 req / 10s` (`RL_CATALOG_LIMIT`) | Fail-open |
+| `POST /api/cart/reserve` | `inventory-service` (`8082`) | Bearer JWT | `10 req / 10s` (`RL_RESERVE_LIMIT`) | Fail-closed (`503`) |
+| `POST /api/checkout` | `checkout-service` (`8083`) | Bearer JWT | `10 req / 10s` (`RL_CHECKOUT_LIMIT`) | Fail-closed (`503`) |
+| `GET /api/orders/{id}` | `checkout-service` (`8083`) | Bearer JWT | — | — |
+| `POST /api/payments/webhook` | `checkout-service` (`8083`) | `X-Signature` HMAC | — | — |
+| `POST /api/eval/setup` | `inventory-service` (`8082`) | Flag-gated (`EVAL_SETUP_ENABLED`) | — | — |
+
 ## Documentation
 
 - [ARCHITECTURE.md](file:///Users/aadidev/blinkut-flash-sale/ARCHITECTURE.md) — Service boundaries, consistency model, event ordering, and tradeoffs.

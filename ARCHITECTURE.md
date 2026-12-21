@@ -28,9 +28,16 @@ Blinkut is structured as a Maven multi-module monorepo with six independently de
 - Only after `inventory-service` confirms the reservation does the order transition to `CONFIRMED`.
 - If the reservation has already expired or confirmation fails, `checkout-service` transitions to `COMPENSATION_PENDING`, executes the mock payment refund policy, and records `FAILED` without double-deducting stock.
 
-### Evaluation Authentication
-- `POST /api/eval/setup` (enabled only when `EVAL_SETUP_ENABLED=true`) in `inventory-service` deterministically seeds inventory, creates test users, and mints JWTs signed with a configured shared signing secret (`JWT_SECRET`).
-- `api-gateway` validates incoming `Authorization: Bearer <token>` JWTs using the same `JWT_SECRET` without any cross-service database access.
+### Evaluation Authentication & API Gateway Security
+- `POST /api/eval/setup` (enabled only when `EVAL_SETUP_ENABLED=true`) in `inventory-service` deterministically seeds inventory, creates test users, and mints HS256 JWTs (`sub`, `iss=blinkut-inventory`, `iat`, `exp`) signed with `JWT_SECRET`.
+- `api-gateway` (`8080`) is the sole public entry point. It strips any client-supplied `X-User-Id` and `X-Service-Auth` headers, validates `Authorization: Bearer <token>` on protected routes (`/api/cart/**`, `/api/checkout`, `/api/orders/**`) using the shared `JWT_SECRET` without cross-service DB access, and forwards the verified `sub` claim as `X-User-Id`.
+- `POST /api/payments/webhook` bypasses JWT authentication because it is authenticated via `X-Signature` (constant-time HMAC-SHA256 over `<t>.<rawBody>`), and the gateway preserves raw body bytes without transformation.
+- Internal `/internal/**` and downstream `/actuator/**` endpoints have no public gateway routes (`404`).
+
+### Gateway Rate Limiting & Failure Handling
+- `RedisRateLimiterFilter` uses an atomic Redis Lua `INCR` + `EXPIRE` fixed-window counter (`rl:{policy}:{identity}:{bucket}`), returning `429 Too Many Requests` with `Retry-After`.
+- **Redis Outage Policy**: `catalog` (`GET /api/stores/**`) fails open (`200` served from Postgres/cache); `reserve` (`POST /api/cart/**`) and `checkout` (`POST /api/checkout`) fail closed (`503` + `Retry-After`) to protect inventory/checkout from unthrottled spikes.
+- **Timeouts & Retries**: Connect timeout (`2s`) and response timeout (`5s`) map to `503 DOWNSTREAM_UNAVAILABLE` and `504 DOWNSTREAM_TIMEOUT` JSON errors. Non-idempotent `POST` requests are never automatically retried.
 
 ### CQRS & Projection Replay (`catalog-service`)
 - `catalog-service` maintains `catalog.product_catalog_view` from `blinkut.inventory.events.v1` and caches reads in Redis.

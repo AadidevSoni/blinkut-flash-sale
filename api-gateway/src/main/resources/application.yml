@@ -4,6 +4,68 @@ server:
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:blinkut_redis_dev}
+      timeout: 500ms
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+        response-timeout: ${GATEWAY_RESPONSE_TIMEOUT_MS:5000ms}
+      routes:
+        - id: catalog-products
+          uri: ${CATALOG_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/stores/{storeId}/products
+            - Method=GET
+        - id: inventory-reserve
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/cart/reserve
+            - Method=POST
+        - id: inventory-eval-setup
+          uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/eval/setup
+            - Method=POST
+        - id: checkout-order-create
+          uri: ${CHECKOUT_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/checkout
+            - Method=POST
+        - id: checkout-order-get
+          uri: ${CHECKOUT_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/orders/**
+            - Method=GET
+        - id: checkout-payment-webhook
+          uri: ${CHECKOUT_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/payments/webhook
+            - Method=POST
+
+blinkut:
+  auth:
+    jwt-secret: ${JWT_SECRET:dev-only-jwt-signing-secret-change-in-prod-min-32-chars}
+    expected-issuer: ${JWT_EXPECTED_ISSUER:blinkut-inventory}
+  gateway:
+    max-request-bytes: ${GATEWAY_MAX_REQUEST_BYTES:65536}
+    rate-limit:
+      catalog:
+        limit: ${RL_CATALOG_LIMIT:100}
+        window-seconds: ${RL_CATALOG_WINDOW_SECONDS:10}
+        fail-open: true
+      reserve:
+        limit: ${RL_RESERVE_LIMIT:10}
+        window-seconds: ${RL_RESERVE_WINDOW_SECONDS:10}
+        fail-open: false
+      checkout:
+        limit: ${RL_CHECKOUT_LIMIT:10}
+        window-seconds: ${RL_CHECKOUT_WINDOW_SECONDS:10}
+        fail-open: false
 
 management:
   endpoints:
@@ -14,3 +76,5 @@ management:
     health:
       probes:
         enabled: true
+      redis:
+        enabled: false
