@@ -1,0 +1,68 @@
+// Grafana Alloy configuration for Blinkut structured log collection.
+// Indexes only low-cardinality labels (service, level); keeps correlationId in
+// structured metadata / JSON body to avoid Loki label cardinality explosion.
+
+discovery.docker "blinkut_containers" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+}
+
+discovery.relabel "blinkut_logs" {
+  targets = discovery.docker.blinkut_containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(blinkut-.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(blinkut-.*)"
+    action        = "keep"
+  }
+}
+
+loki.source.docker "docker_logs" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.blinkut_logs.output
+  forward_to = [loki.process.blinkut_json.receiver]
+}
+
+loki.process "blinkut_json" {
+  stage.json {
+    expressions = {
+      service       = "service",
+      level         = "level",
+      correlationId = "correlationId",
+      timestamp     = "\"@timestamp\"",
+    }
+  }
+
+  stage.labels {
+    values = {
+      service = "",
+      level   = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      correlationId = "",
+    }
+  }
+
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339Nano"
+    action_on_failure = "fudge"
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

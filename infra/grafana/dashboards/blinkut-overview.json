@@ -1,0 +1,37 @@
+{
+  "id": null,
+  "uid": "blinkut-overview",
+  "title": "Blinkut Platform Overview",
+  "tags": ["blinkut", "observability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Scraped Services Up",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "sum(up)",
+          "legendFormat": "Targets Up"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Blinkut Service Logs",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "targets": [
+        {
+          "expr": "{service=~\".+\"}"
+        }
+      ]
+    }
+  ]
+}

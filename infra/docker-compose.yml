@@ -1,0 +1,204 @@
+name: blinkut-infra
+
+networks:
+  blinkut-net:
+    driver: bridge
+
+volumes:
+  blinkut_pg_data:
+  blinkut_redis_data:
+  blinkut_redpanda_data:
+  blinkut_prometheus_data:
+  blinkut_loki_data:
+  blinkut_grafana_data:
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    container_name: blinkut-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blinkut}
+      POSTGRES_USER: ${POSTGRES_USER:-blinkut}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkut}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - blinkut_pg_data:/var/lib/postgresql/data
+      - ./postgres/init-schemas.sql:/docker-entrypoint-initdb.d/01-init-schemas.sql:ro
+    networks:
+      - blinkut-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blinkut} -d ${POSTGRES_DB:-blinkut}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    mem_limit: 512m
+
+  redis:
+    image: redis:7.4.2-alpine
+    container_name: blinkut-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-blinkut_redis_dev}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - blinkut_redis_data:/data
+    networks:
+      - blinkut-net
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD:-blinkut_redis_dev} ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    mem_limit: 256m
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.6
+    container_name: blinkut-redpanda
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://127.0.0.1:19092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082,external://0.0.0.0:18082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082,external://127.0.0.1:18082
+      - --schema-registry-addr
+      - internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr
+      - redpanda:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --mode
+      - dev-container
+      - --default-log-level=info
+    ports:
+      - "127.0.0.1:19092:19092"
+    volumes:
+      - blinkut_redpanda_data:/var/lib/redpanda/data
+    networks:
+      - blinkut-net
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:\\s+true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    mem_limit: 768m
+
+  redpanda-console:
+    image: docker.redpanda.com/redpandadata/console:v2.8.4
+    container_name: blinkut-redpanda-console
+    restart: unless-stopped
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "127.0.0.1:8090:8080"
+    networks:
+      - blinkut-net
+    mem_limit: 256m
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: blinkut-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - blinkut_prometheus_data:/prometheus
+    networks:
+      - blinkut-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:9090/-/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    mem_limit: 384m
+
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: blinkut-loki
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - blinkut_loki_data:/loki
+    networks:
+      - blinkut-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3100/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    mem_limit: 384m
+
+  alloy:
+    image: grafana/alloy:v1.7.1
+    container_name: blinkut-alloy
+    restart: unless-stopped
+    depends_on:
+      loki:
+        condition: service_healthy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - blinkut-net
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: blinkut-grafana
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-blinkut_grafana_dev}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - blinkut_grafana_data:/var/lib/grafana
+    networks:
+      - blinkut-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    mem_limit: 384m

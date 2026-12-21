@@ -19,12 +19,57 @@ A production-minded distributed backend for high-concurrency flash sales that en
 - **Docker Desktop** (for local Docker Compose infrastructure and Testcontainers; run from host terminal if an agent sandbox restricts `/var/run/docker.sock`)
 - **k6** (for load testing in later phases)
 
-## Quick Build (Phase 0)
+## Quick Build (Maven Reactor)
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ./mvnw clean verify
 ```
+
+## Local Infrastructure (Docker Compose)
+
+All local infrastructure runs on a private bridge network (`blinkut-net`) with persistent named volumes and host-only (`127.0.0.1`) port bindings:
+
+| Component | Host Address | Purpose |
+| :--- | :--- | :--- |
+| PostgreSQL 16 | `127.0.0.1:5432` | Isolated schemas (`inventory`, `checkout`, `catalog`, `notification`, `ops`) & per-service roles |
+| Redis 7 | `127.0.0.1:6379` | Caching, rate limiting, waiting-room admission (password-protected) |
+| Redpanda | `127.0.0.1:19092` (host) / `redpanda:9092` (Docker) | Kafka-compatible event broker |
+| Redpanda Console | `http://127.0.0.1:8090` | Topic & consumer inspection UI |
+| Prometheus | `http://127.0.0.1:9090` | Metrics scraping (`/actuator/prometheus` on all 6 services) |
+| Loki | `http://127.0.0.1:3100` | Centralized structured log storage |
+| Grafana Alloy | Internal (`12345`) | Collects JSON container logs and forwards to Loki (indexes `service`, `level`; keeps `correlationId` in structured metadata) |
+| Grafana | `http://127.0.0.1:3000` | Unified metrics + logs dashboards (auto-provisioned) |
+
+### Commands
+
+```bash
+# Validate Compose file
+docker compose -f infra/docker-compose.yml config
+
+# Start infrastructure in background
+docker compose -f infra/docker-compose.yml up -d
+
+# Check container status and health
+docker compose -f infra/docker-compose.yml ps
+
+# Stream logs
+docker compose -f infra/docker-compose.yml logs -f
+
+# Verify all services and schemas
+./scripts/verify-local.sh
+
+# Stop infrastructure (preserves named volumes)
+docker compose -f infra/docker-compose.yml down
+```
+
+*(Note: If your Docker installation uses the standalone `docker-compose` binary instead of the `docker compose` plugin, substitute `docker-compose`.)*
+
+### Troubleshooting
+
+- **PostgreSQL schemas missing on an already-initialized volume**: `init-schemas.sql` runs automatically only on a fresh `blinkut_pg_data` volume. If you need to re-apply schema/role definitions without deleting data, run `psql -U blinkut -d blinkut -f infra/postgres/init-schemas.sql` inside the `blinkut-postgres` container.
+- **Loki / Alloy not receiving logs**: Alloy collects logs from containers named `blinkut-*` via `/var/run/docker.sock`. Application containers will emit logs to Loki once containerized in later phases.
+- **Memory pressure on 8 GB Docker Desktop**: All infra containers have explicit `mem_limit` caps totaling ~3.2 GB.
 
 ## Environment Variables
 
