@@ -4,6 +4,38 @@ server:
 spring:
   application:
     name: inventory-service
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/blinkut?currentSchema=inventory}
+    username: ${INVENTORY_DB_USER:blinkut_inventory}
+    password: ${INVENTORY_DB_PASSWORD:blinkut_inventory_dev}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+  flyway:
+    enabled: true
+    schemas: inventory
+    default-schema: inventory
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    producer:
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+blinkut:
+  inventory:
+    reservation-ttl-seconds: ${RESERVATION_TTL_SECONDS:300}
+    expiry-poll-ms: ${EXPIRY_POLL_MS:1000}
+    outbox-poll-ms: ${OUTBOX_POLL_MS:500}
+    outbox-batch-size: 50
+  auth:
+    service-token: ${SERVICE_AUTH_TOKEN:dev-only-internal-service-token}
+    jwt-secret: ${JWT_SECRET:dev-only-jwt-signing-secret-change-in-prod-min-32-chars}
+    jwt-expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+  eval:
+    setup-enabled: ${EVAL_SETUP_ENABLED:false}
 
 management:
   endpoints:
