@@ -6,12 +6,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,6 +32,9 @@ class EvalSetupIntegrationTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void evalSetupSeedsDeterministicallyAndIssuesTokens() throws Exception {
@@ -75,5 +81,10 @@ class EvalSetupIntegrationTest extends AbstractPostgresIntegrationTest {
                 .andExpect(jsonPath("$.total_stock").value(25))
                 .andExpect(jsonPath("$.available").value(25))
                 .andExpect(jsonPath("$.reserved").value(0));
+        // Verify InventorySeeded event was recorded in transactional outbox
+        Integer seededCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory.outbox_events WHERE aggregate_id = 'store-eval:sku-1' AND event_type = 'InventorySeeded'",
+                Integer.class);
+        assertEquals(2, seededCount, "Both initial and repeated eval/setup calls must emit InventorySeeded with monotonic versions");
     }
 }

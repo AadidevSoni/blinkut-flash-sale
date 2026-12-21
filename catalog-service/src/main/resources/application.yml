@@ -4,6 +4,39 @@ server:
 spring:
   application:
     name: catalog-service
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/blinkut?currentSchema=catalog}
+    username: ${CATALOG_DB_USER:blinkut_catalog}
+    password: ${CATALOG_DB_PASSWORD:blinkut_catalog_dev}
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 3
+  flyway:
+    enabled: true
+    schemas: catalog
+    default-schema: catalog
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:blinkut_redis_dev}
+      timeout: 500ms
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      group-id: ${CATALOG_CONSUMER_GROUP:catalog-projection-v1}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+blinkut:
+  catalog:
+    cache-ttl-seconds: ${CATALOG_CACHE_TTL_SECONDS:30}
+    consumer-group: ${CATALOG_CONSUMER_GROUP:catalog-projection-v1}
+  auth:
+    service-token: ${SERVICE_AUTH_TOKEN:dev-only-internal-service-token}
 
 management:
   endpoints:
@@ -14,3 +47,5 @@ management:
     health:
       probes:
         enabled: true
+      redis:
+        enabled: false

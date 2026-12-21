@@ -8,6 +8,7 @@ public final class EventTypes {
     private EventTypes() {
     }
 
+    public static final String INVENTORY_SEEDED = "InventorySeeded";
     public static final String INVENTORY_RESERVED = "InventoryReserved";
     public static final String INVENTORY_CONFIRMED = "InventoryConfirmed";
     public static final String INVENTORY_RELEASED = "InventoryReleased";
