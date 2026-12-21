@@ -4,6 +4,32 @@ server:
 spring:
   application:
     name: notification-service
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/blinkut?currentSchema=notification}
+    username: ${NOTIFICATION_DB_USER:blinkut_notification}
+    password: ${NOTIFICATION_DB_PASSWORD:blinkut_notification_dev}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  flyway:
+    enabled: true
+    schemas: notification
+    default-schema: notification
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      group-id: ${NOTIFICATION_CONSUMER_GROUP:notification-service-v1}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+blinkut:
+  notification:
+    consumer-group: ${NOTIFICATION_CONSUMER_GROUP:notification-service-v1}
+    retry-poll-ms: ${NOTIFICATION_RETRY_POLL_MS:2000}
+    max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:5}
 
 management:
   endpoints:

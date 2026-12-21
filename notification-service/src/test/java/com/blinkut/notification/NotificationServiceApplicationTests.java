@@ -10,9 +10,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "blinkut.notification.kafka-listener-enabled=false",
+        "blinkut.notification.retry-poll-ms=600000"
+})
 @AutoConfigureMockMvc
-class NotificationServiceApplicationTests {
+class NotificationServiceApplicationTests extends AbstractNotificationPostgresTest {
 
     @Autowired
     private MockMvc mockMvc;

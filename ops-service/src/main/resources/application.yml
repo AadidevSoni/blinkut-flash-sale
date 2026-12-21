@@ -5,6 +5,18 @@ spring:
   application:
     name: ops-service
 
+blinkut:
+  auth:
+    service-token: ${SERVICE_AUTH_TOKEN:dev-only-internal-service-token}
+  ops:
+    prometheus-url: ${PROMETHEUS_URL:http://localhost:9090}
+    loki-url: ${LOKI_URL:http://localhost:3100}
+    llm-api-key: ${LLM_API_KEY:}
+    llm-api-url: ${LLM_API_URL:https://api.openai.com/v1/chat/completions}
+    llm-model: ${LLM_MODEL:gpt-4o-mini}
+    max-window-minutes: 360
+    max-log-limit: 100
+
 management:
   endpoints:
     web:
