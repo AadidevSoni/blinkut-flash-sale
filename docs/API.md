@@ -64,4 +64,4 @@ Protected by `X-Service-Auth`:
 - `catalog-service:8081`: `POST /internal/catalog/replay`
 - `ops-service:8085`: `GET /ops/health-summary`, `GET /ops/metrics`, `GET /ops/logs`, `GET /ops/flash-sale-status`, `POST /ops/ask`
 
-OpenAPI specs are exported in [`docs/openapi/`](file:///Users/aadidev/blinkut-flash-sale/docs/openapi/).
+OpenAPI specs are exported in [`docs/openapi/`](openapi/).

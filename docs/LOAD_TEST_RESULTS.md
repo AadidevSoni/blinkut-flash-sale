@@ -6,7 +6,7 @@ All results below were measured locally against the full 14-container Docker Com
 - **Host OS**: macOS `26.2` (`aarch64`, Apple Silicon)
 - **Docker Desktop**: Engine `29.10.2`, ~8 GB Docker memory limit
 - **Load Generator**: `k6 v2.4.0` (`darwin/arm64`)
-- **Script**: [`load-tests/flash-sale.js`](file:///Users/aadidev/blinkut-flash-sale/load-tests/flash-sale.js)
+- **Script**: [`load-tests/flash-sale.js`](../load-tests/flash-sale.js)
 
 ## Scenario 1: Contended Inventory Reservations (`contended`)
 **Command**:
