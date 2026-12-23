@@ -35,6 +35,7 @@ All public traffic enters through `api-gateway` (`:8080`). Every request/respons
 ### `POST /api/cart/reserve`
 - **Auth**: `Authorization: Bearer <jwt>`
 - **Rate Limit**: `10 req / 10s` per user (fail-closed `503` on Redis outage)
+- **Waiting Room**: Product-scoped bounded admission (`WAITING_ROOM_ACTIVE_CAPACITY`, `WAITING_ROOM_MAX_QUEUE_DEPTH`). When active slots are full, returns `429 Too Many Requests` with `Retry-After`, `X-Waiting-Room-Status: QUEUED | FULL`, `X-Waiting-Room-Position` (when queued), and `error: WAITING_ROOM_QUEUED | WAITING_ROOM_FULL`.
 - **Request**: `{"store_id":"store-1","product_id":"sku-1","qty":1}`
 - **Responses**: `200 OK` `{"reservation_id":"..."}`, `409 Conflict` (insufficient stock), `429 Too Many Requests` (`Retry-After`).
 

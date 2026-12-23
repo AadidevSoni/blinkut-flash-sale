@@ -68,8 +68,11 @@ Blinkut is structured as a Maven multi-module monorepo with six independently de
 - `POST /api/payments/webhook` bypasses JWT authentication because it is authenticated via `X-Signature` (constant-time HMAC-SHA256 over `<t>.<rawBody>`), and the gateway preserves raw body bytes without transformation.
 - Internal `/internal/**` and downstream `/actuator/**` endpoints have no public gateway routes (`404`).
 
-### Gateway Rate Limiting & Failure Handling
+### Gateway Rate Limiting, Waiting Room & Failure Handling
 - `RedisRateLimiterFilter` uses an atomic Redis Lua `INCR` + `EXPIRE` fixed-window counter (`rl:{policy}:{identity}:{bucket}`), returning `429 Too Many Requests` with `Retry-After`.
+- `WaitingRoomFilter` enforces product-scoped bounded admission control on `POST /api/cart/reserve` using atomic Redis Lua scripts over `wr:reserve:{b64url(product_id)}:active` (unique per-request `admissionId` slots with reactive lease renewal while in-flight so long-running requests cannot violate `active-capacity`) and `wr:reserve:{b64url(product_id)}:queue` (deduplicated by `userId` with a monotonic Redis sequence for deterministic same-millisecond FIFO ordering).
+- **Queue Polling, Liveness & Absolute Max Lifetime**: Polling preserves the user's original FIFO `seq` position and refreshes their liveness TTL (`queue-ttl-seconds`), while an absolute `max-queue-lifetime-seconds` ceiling prevents indefinite queueing. Abandoned entries expire safely, and `doFinally` disposes lease renewal and releases only the exact `admissionId` slot acquired by that request (with `slot-ttl-seconds` as crash-recovery protection).
+- **Product-Scoped Keys & Metrics**: Keys are Base64URL-encoded per `product_id` (collision-free; missing/blank `product_id` returns `400`) so contention on one flash-sale SKU does not block unrelated SKUs. `blinkut.gateway.waitingroom.depth` and `blinkut.gateway.waitingroom.active` gauges aggregate the latest Redis `ZCARD` counts across tracked products without background Redis `SCAN`/`KEYS` polling.
 - **Redis Outage Policy**: `catalog` (`GET /api/stores/**`) fails open (`200` served from PostgreSQL/cache); `reserve` (`POST /api/cart/**`) and `checkout` (`POST /api/checkout`) fail closed (`503` + `Retry-After`) to protect inventory/checkout from unthrottled spikes.
 - **Timeouts & Retries**: Connect timeout (`2s`) and response timeout (`5s`) map to `503 DOWNSTREAM_UNAVAILABLE` and `504 DOWNSTREAM_TIMEOUT` JSON errors. Non-idempotent `POST` requests are never automatically retried.
 

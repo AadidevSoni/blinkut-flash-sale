@@ -4,7 +4,7 @@ A production-minded distributed backend for high-concurrency flash sales that en
 
 ## Architecture Overview
 
-- **`api-gateway` (`8080`, Public)**: Sole public HTTP entry point; HS256 JWT authentication, `X-Correlation-Id` propagation, request-size limits, and Redis-backed rate limiting.
+- **`api-gateway` (`8080`, Public)**: Sole public HTTP entry point; HS256 JWT authentication, `X-Correlation-Id` propagation, request-size limits, Redis-backed rate limiting, and product-scoped waiting-room admission.
 - **`catalog-service` (`8081`, Internal)**: CQRS product listing read model with Redis caching, PostgreSQL fallback, and race-safe two-phase projection replay.
 - **`inventory-service` (`8082`, Internal)**: Authoritative stock, atomic reservations, TTL expiry, transactional outbox, and gated `POST /api/eval/setup`.
 - **`checkout-service` (`8083`, Internal)**: Order lifecycle, persisted Saga state machine, `Idempotency-Key` enforcement, mock payment provider, and HMAC-SHA256 webhook verification.
@@ -18,7 +18,7 @@ A production-minded distributed backend for high-concurrency flash sales that en
 - **Transactional Outbox & Consumer Inbox**: Domain state and `outbox_events` commit in the same transaction with `UNIQUE (aggregate_id, aggregate_version)` and ordered per-aggregate publishing; consumers deduplicate via `consumer_inbox`.
 - **Persisted Checkout Saga & Compensation**: Payment webhooks transition orders to `CONFIRMATION_PENDING` and require authoritative `inventory-service` confirmation before marking `CONFIRMED`; late or failed confirmations trigger idempotent refund compensation.
 - **CQRS Catalog Projection & Replay**: `catalog-service` projects `blinkut.inventory.events.v1` into `catalog.product_catalog_view` and rebuilds into a new generation behind a synchronized cutover barrier without mutating live inventory.
-- **Redis Rate Limiting & Spike Protection**: Per-route Redis Lua fixed-window rate limits return `429` with `Retry-After` and isolate authenticated users.
+- **Redis Rate Limiting & Waiting Room**: Per-route Redis Lua fixed-window rate limits and a product-scoped bounded waiting room (`wr:reserve:{productId}:active` & `wr:reserve:{productId}:queue`) return `429` with `Retry-After` (`WAITING_ROOM_QUEUED` / `WAITING_ROOM_FULL`) and isolate authenticated users.
 - **Outage Resilience**: On Redis outage, catalog reads fail open (`200` from PostgreSQL) while mutations fail closed (`503`); on Redpanda outage, outbox events buffer in PostgreSQL and drain automatically on recovery.
 - **Observability & AI Ops**: Structured JSON logs with `correlationId` collected by Grafana Alloy into Loki, Micrometer RED/domain metrics scraped by Prometheus, Grafana dashboards, and bounded AI Ops diagnostics.
 - **k6 Load Testing & Invariant Verification**: Automated k6 scenarios verify throughput, latency, `429` shedding, and `available + reserved + sold = total_stock` directly in PostgreSQL.

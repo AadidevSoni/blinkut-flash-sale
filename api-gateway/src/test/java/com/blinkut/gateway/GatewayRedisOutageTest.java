@@ -93,6 +93,19 @@ class GatewayRedisOutageTest {
                 .jsonPath("$.error").isEqualTo("RATE_LIMITER_UNAVAILABLE");
     }
 
+    @Test
+    void waitingRoomFailsClosedWhenRedisIsUnavailable() throws Exception {
+        String token = mintJwt("user-wr-redis-down", "blinkut-inventory", Instant.now().plusSeconds(600).getEpochSecond());
+        webTestClient.post()
+                .uri("/api/cart/reserve")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"store_id\":\"s1\",\"product_id\":\"p1\",\"qty\":1}")
+                .exchange()
+                .expectStatus().isEqualTo(503)
+                .expectHeader().exists(HttpHeaders.RETRY_AFTER);
+    }
+
     private String mintJwt(String sub, String iss, long exp) throws Exception {
         Base64.Encoder enc = Base64.getUrlEncoder().withoutPadding();
         String header = enc.encodeToString(mapper.writeValueAsBytes(Map.of("alg", "HS256", "typ", "JWT")));

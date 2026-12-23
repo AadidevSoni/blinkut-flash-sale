@@ -66,6 +66,15 @@ blinkut:
         limit: ${RL_CHECKOUT_LIMIT:10}
         window-seconds: ${RL_CHECKOUT_WINDOW_SECONDS:10}
         fail-open: false
+    waiting-room:
+      enabled: ${WAITING_ROOM_ENABLED:true}
+      active-capacity: ${WAITING_ROOM_ACTIVE_CAPACITY:50}
+      max-queue-depth: ${WAITING_ROOM_MAX_QUEUE_DEPTH:500}
+      slot-ttl-seconds: ${WAITING_ROOM_SLOT_TTL_SECONDS:15}
+      queue-ttl-seconds: ${WAITING_ROOM_QUEUE_TTL_SECONDS:30}
+      max-queue-lifetime-seconds: ${WAITING_ROOM_MAX_QUEUE_LIFETIME_SECONDS:120}
+      retry-after-seconds: ${WAITING_ROOM_RETRY_AFTER_SECONDS:2}
+      fail-open: ${WAITING_ROOM_FAIL_OPEN:false}
 
 management:
   endpoints:
