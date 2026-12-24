@@ -1,0 +1,20 @@
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
+WORKDIR /workspace
+COPY pom.xml .
+COPY platform-contracts ./platform-contracts
+COPY platform-observability ./platform-observability
+COPY catalog-service ./catalog-service
+COPY api-gateway/pom.xml ./api-gateway/pom.xml
+COPY inventory-service/pom.xml ./inventory-service/pom.xml
+COPY checkout-service/pom.xml ./checkout-service/pom.xml
+COPY notification-service/pom.xml ./notification-service/pom.xml
+COPY ops-service/pom.xml ./ops-service/pom.xml
+RUN --mount=type=cache,target=/root/.m2 mvn -B -pl catalog-service -am -Dmaven.test.skip=true package
+
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S blinkut && adduser -S blinkut -G blinkut
+WORKDIR /app
+COPY --from=builder /workspace/catalog-service/target/catalog-service-*.jar app.jar
+USER blinkut
+ENV SPRING_PROFILES_ACTIVE=worker
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Dspring.profiles.active=worker", "-jar", "app.jar"]

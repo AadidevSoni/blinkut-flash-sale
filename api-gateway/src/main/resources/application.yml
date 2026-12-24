@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -9,6 +9,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:blinkut_redis_dev}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
       timeout: 500ms
   cloud:
     gateway:

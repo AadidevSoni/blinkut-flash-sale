@@ -136,3 +136,4 @@ Detailed measurements and hardware configuration are recorded in [`docs/LOAD_TES
 - [docs/CONSISTENCY.md](docs/CONSISTENCY.md) — Zero-oversell SQL invariants, saga, and outbox guarantees.
 - [docs/FAILURE_SCENARIOS.md](docs/FAILURE_SCENARIOS.md) — Failure matrix and recovery behavior.
 - [docs/LOAD_TEST_RESULTS.md](docs/LOAD_TEST_RESULTS.md) — Reproducible k6 measurements and hardware configuration.
+- [docs/VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md) — Vercel Services, Daemons, and managed backing service deployment guide.

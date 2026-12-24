@@ -1,5 +1,5 @@
 server:
-  port: 8081
+  port: ${PORT:8081}
 
 spring:
   application:
@@ -21,9 +21,15 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:blinkut_redis_dev}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
       timeout: 500ms
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
     consumer:
       group-id: ${CATALOG_CONSUMER_GROUP:catalog-projection-v1}
       auto-offset-reset: earliest
@@ -49,3 +55,25 @@ management:
         enabled: true
       redis:
         enabled: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: http
+blinkut:
+  catalog:
+    kafka-listener-enabled: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: worker
+  main:
+    web-application-type: none
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+blinkut:
+  catalog:
+    kafka-listener-enabled: true

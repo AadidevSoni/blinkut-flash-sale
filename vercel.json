@@ -1,0 +1,105 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "gateway": {
+      "runtime": "container",
+      "root": ".",
+      "entrypoint": "api-gateway/Dockerfile",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "catalog",
+          "format": "url",
+          "env": "CATALOG_SERVICE_URL"
+        },
+        {
+          "type": "service",
+          "service": "inventory",
+          "format": "url",
+          "env": "INVENTORY_SERVICE_URL"
+        },
+        {
+          "type": "service",
+          "service": "checkout",
+          "format": "url",
+          "env": "CHECKOUT_SERVICE_URL"
+        }
+      ]
+    },
+    "catalog": {
+      "runtime": "container",
+      "root": ".",
+      "entrypoint": "catalog-service/Dockerfile.http"
+    },
+    "inventory": {
+      "runtime": "container",
+      "root": ".",
+      "entrypoint": "inventory-service/Dockerfile.http"
+    },
+    "checkout": {
+      "runtime": "container",
+      "root": ".",
+      "entrypoint": "checkout-service/Dockerfile.http",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "inventory",
+          "format": "url",
+          "env": "INVENTORY_SERVICE_URL"
+        }
+      ]
+    }
+  },
+  "daemons": {
+    "inventory-worker": {
+      "root": ".",
+      "entrypoint": "inventory-service/Dockerfile.worker",
+      "instances": {
+        "iad1": 1
+      }
+    },
+    "checkout-worker": {
+      "root": ".",
+      "entrypoint": "checkout-service/Dockerfile.worker",
+      "instances": {
+        "iad1": 1
+      },
+      "bindings": [
+        {
+          "type": "service",
+          "service": "inventory",
+          "format": "url",
+          "env": "INVENTORY_SERVICE_URL"
+        }
+      ]
+    },
+    "catalog-worker": {
+      "root": ".",
+      "entrypoint": "catalog-service/Dockerfile.worker",
+      "instances": {
+        "iad1": 1
+      }
+    },
+    "notification-worker": {
+      "root": ".",
+      "entrypoint": "notification-service/Dockerfile.worker",
+      "instances": {
+        "iad1": 1
+      }
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "gateway"
+      }
+    },
+    {
+      "source": "/actuator/health",
+      "destination": {
+        "service": "gateway"
+      }
+    }
+  ]
+}
